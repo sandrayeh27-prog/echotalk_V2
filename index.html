@@ -1,0 +1,2385 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoTalk — AI 英文對話修正與重複聽力練習網頁</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseBar {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    .wave-bar {
+      animation: pulseBar 1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex items-center justify-center sm:p-4">
+
+  <!-- Main Web App Container (Consistent Clean Card Layout for Mobile & Desktop) -->
+  <div id="app-shell" class="w-full sm:max-w-[440px] h-[100dvh] sm:h-[860px] bg-white sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-200 flex flex-col overflow-hidden relative">
+
+    <!-- Top Header -->
+    <header class="px-4 py-3.5 bg-white/95 backdrop-blur border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold text-slate-900 leading-tight tracking-tight truncate">EchoTalk</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate">AI 美式對話與聽力練習網</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: 3-Minute Timer + Student Free Token Button -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="timer-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
+          <span id="timer-dot" class="w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span id="timer-display">03:00</span>
+        </div>
+        <button id="btn-open-settings" type="button" title="輸入免費個人 Gemini Token" class="h-8 px-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold flex items-center gap-1 transition relative">
+          <span id="apikey-status-icon">🔑</span>
+          <span id="apikey-status-text">設定額度</span>
+          <span id="apikey-status-dot" class="hidden w-2 h-2 rounded-full bg-emerald-500 absolute -top-0.5 -right-0.5 ring-2 ring-white"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- In-App Browser Warning (LINE / FB / IG) -->
+    <div id="inapp-browser-banner" class="hidden px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 text-[11px] flex items-center justify-between gap-2 shrink-0">
+      <span>⚠️ 偵測到內建瀏覽器，建議改用 Chrome / Safari 開啟網頁，麥克風錄音會更順暢。</span>
+      <button id="btn-close-inapp-banner" type="button" class="font-bold text-amber-700 px-1 shrink-0">✕</button>
+    </div>
+
+    <!-- Student First-Time Quick Activation Banner -->
+    <div id="student-guide-banner" class="hidden px-4 py-2 bg-indigo-600 text-white text-[11px] flex items-center justify-between gap-2 shrink-0">
+      <button id="btn-open-guide-banner" type="button" class="flex-1 text-left font-medium hover:underline">
+        🎓 第一次使用？點這裡看「3 步驟填入個人免費 Gemini 額度」→
+      </button>
+      <button id="btn-dismiss-guide-banner" type="button" class="text-indigo-200 hover:text-white font-bold px-1 shrink-0">✕</button>
+    </div>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="flex-1 overflow-y-auto no-scrollbar relative bg-slate-50/60">
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: PRACTICE (AI Conversation)                        -->
+      <!-- ========================================================= -->
+      <section id="view-practice" class="h-full flex flex-col">
+        <!-- Scenario & Custom Topic Bar -->
+        <div class="px-4 py-3 bg-white border-b border-slate-100 space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <label for="scenario-select" class="text-xs font-semibold text-slate-500 shrink-0">10 大主題</label>
+            <select id="scenario-select" class="flex-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="coffee_dining">☕ 1. 咖啡廳與餐廳美食 (美式英文)</option>
+              <option value="bakery_shopping">🥐 2. 烘焙坊與日常購物 (美式英文)</option>
+              <option value="travel_hotel">✈️ 3. 旅遊、機場與飯店 (美式英文)</option>
+              <option value="work_interview">💼 4. 職場溝通與英文面試 (美式英文)</option>
+              <option value="daily_friends">🗣️ 5. 日常生活與朋友聚會 (美式英文)</option>
+              <option value="health_fitness">🏥 6. 健康、看診與運動健身 (美式英文)</option>
+              <option value="tech_ai">💻 7. 科技、AI 與數位生活 (美式英文)</option>
+              <option value="culture_entertainment">🎬 8. 電影、音樂與流行文化 (美式英文)</option>
+              <option value="housing_city">🏠 9. 租屋、居家與城市生活 (美式英文)</option>
+              <option value="dreams_growth">🌟 10. 人生目標與自我成長 (美式英文)</option>
+            </select>
+          </div>
+
+          <!-- Free-form Sub-topic Input -->
+          <div class="flex items-center gap-1.5">
+            <input id="custom-topic-input" type="text" placeholder="💡 想聊什麼細節？自由輸入（如：點燕麥拿鐵、聊週末計畫）" class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+            <button id="btn-apply-topic" type="button" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition shrink-0">
+              開新話題
+            </button>
+          </div>
+
+          <!-- Quick Action Strip -->
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1.5">
+              <button id="btn-load-demo" type="button" class="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition">
+                ✨ 範例對話
+              </button>
+              <button id="btn-toggle-autospeak" type="button" class="text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+                🔊 AI 發音：開
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-quick-save" type="button" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                💾 儲存
+              </button>
+              <button id="btn-finish-correct" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                ✨ 修正對話
+              </button>
+            </div>
+          </div>
+
+          <!-- 3-Minute Time-Up Action Banner -->
+          <div id="timeup-banner" class="hidden p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+            <p class="text-xs font-bold text-amber-900">⏰ 3 分鐘對話練習結束！請選擇下一步：</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-timeup-correct" type="button" class="py-2 px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
+                ✨ 立即修正與整理單字
+              </button>
+              <button id="btn-timeup-save" type="button" class="py-2 px-3 rounded-xl bg-white text-slate-800 border border-amber-300 text-xs font-semibold hover:bg-amber-100 transition">
+                💾 直接儲存紀錄
+              </button>
+            </div>
+          </div>
+
+          <!-- Retry Mode Banner -->
+          <div id="retry-banner" class="hidden px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs flex items-center justify-between gap-2">
+            <span class="font-medium">🔁 重新挑戰模式：試著把剛剛修正過的句子用出來！</span>
+            <button id="btn-close-retry-banner" type="button" class="text-indigo-500 hover:text-indigo-700 font-bold px-1">✕</button>
+          </div>
+        </div>
+
+        <!-- Chat Messages Container -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto px-4 py-4 space-y-3.5"></div>
+
+        <!-- Chat Input Bar (Voice Mode + Keyboard Mode) -->
+        <div class="p-3 bg-white border-t border-slate-200 shrink-0">
+          <!-- Mode A: Smooth Voice Recording Mode -->
+          <div id="voice-mode-bar" class="space-y-2">
+            <div id="voice-idle-row" class="flex items-center gap-2">
+              <button id="btn-switch-keyboard" type="button" title="切換為鍵盤打字" class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center shrink-0 transition border border-slate-200">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                </svg>
+              </button>
+              <button id="btn-start-record" type="button" class="flex-1 h-11 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-sm font-semibold shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-40">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+                </svg>
+                <span>點擊開始說話</span>
+              </button>
+            </div>
+
+            <div id="voice-recording-row" class="hidden flex items-center gap-2">
+              <button id="btn-cancel-record" type="button" class="px-3.5 h-11 rounded-2xl bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold border border-slate-200 transition shrink-0">
+                取消
+              </button>
+              <div class="flex-1 h-11 rounded-2xl bg-rose-50 border border-rose-200 px-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                  <span id="record-timer" class="text-xs font-mono font-bold text-rose-700">00:00</span>
+                </div>
+                <div id="live-volume-bars" class="flex items-center gap-1 h-5">
+                  <span class="w-1 bg-rose-400 rounded-full transition-all duration-75" style="height: 25%"></span>
+                  <span class="w-1 bg-rose-500 rounded-full transition-all duration-75" style="height: 45%"></span>
+                  <span class="w-1 bg-rose-500 rounded-full transition-all duration-75" style="height: 70%"></span>
+                  <span class="w-1 bg-rose-400 rounded-full transition-all duration-75" style="height: 40%"></span>
+                  <span class="w-1 bg-rose-500 rounded-full transition-all duration-75" style="height: 60%"></span>
+                </div>
+              </div>
+              <button id="btn-stop-send-record" type="button" class="px-4 h-11 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-200 flex items-center gap-1 transition shrink-0">
+                <span>送出</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5L12 3m0 0l7.5 7.5M12 3v18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mode B: Keyboard Typing Mode -->
+          <div id="keyboard-mode-bar" class="hidden flex items-end gap-2">
+            <button id="btn-switch-voice" type="button" title="切換為語音輸入" class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 flex items-center justify-center shrink-0 transition border border-indigo-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+              </svg>
+            </button>
+
+            <textarea id="chat-input" rows="1" placeholder="輸入你想說的英文..." class="flex-1 resize-none max-h-24 bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"></textarea>
+
+            <button id="btn-send" type="button" class="w-11 h-11 rounded-2xl bg-indigo-600 text-white hover:bg-indigo-700 flex items-center justify-center shrink-0 shadow-md shadow-indigo-200 transition disabled:opacity-40">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 2: REVIEW (Correction, Vocab & Loop Audio Player)    -->
+      <!-- ========================================================= -->
+      <section id="view-review" class="hidden p-4 space-y-4 pb-8">
+        <!-- Empty State -->
+        <div id="review-empty" class="bg-white rounded-3xl p-8 text-center border border-slate-200/80 space-y-3 mt-6">
+          <div class="text-4xl">✨</div>
+          <h2 class="text-base font-bold text-slate-900">尚未產生修正報告</h2>
+          <p class="text-xs text-slate-500 leading-relaxed">完成 3 分鐘對話練習（或載入範例對話）後，點擊「✨ 修正對話」，AI 就會幫你修正句子、整理美式道地單字並產出可重複聽的音檔。</p>
+          <button type="button" onclick="switchTab('practice')" class="mt-2 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+            前往對話練習
+          </button>
+        </div>
+
+        <!-- Loading State -->
+        <div id="review-loading" class="hidden bg-white rounded-3xl p-10 text-center border border-slate-200/80 space-y-4 mt-6">
+          <div class="w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+          <div class="space-y-1">
+            <p class="text-sm font-bold text-slate-900">AI 教練正在修正對話...</p>
+            <p class="text-xs text-slate-500">正在分析語句並整理道地美式單字與片語</p>
+          </div>
+        </div>
+
+        <!-- Main Review Content -->
+        <div id="review-content" class="hidden space-y-4">
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span id="review-scenario-tag" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">情境</span>
+              <span id="review-date" class="text-[11px] text-slate-400">時間</span>
+            </div>
+            <h2 id="review-title" class="text-base font-bold text-slate-900">對話標題</h2>
+            <p id="review-summary" class="text-xs text-slate-600 leading-relaxed bg-slate-50 rounded-2xl p-3"></p>
+          </div>
+
+          <!-- Corrected Dialogue Repeat Audio Player Card -->
+          <div class="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-4 shadow-lg space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🎧</span>
+              <div>
+                <h3 class="text-sm font-bold leading-tight">修正後對話・重複聽力</h3>
+                <p class="text-[11px] text-indigo-200">雙人美式語音合成，可無限循環播放</p>
+              </div>
+            </div>
+
+            <div id="audio-generate-box">
+              <button id="btn-generate-audio" type="button" class="w-full py-3 px-4 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2">
+                <span>🎙️ 生成修正後雙人語音並開啟重複播放</span>
+              </button>
+            </div>
+
+            <div id="audio-generating-box" class="hidden py-3 flex items-center justify-center gap-2.5 text-xs text-indigo-200">
+              <span class="w-4 h-4 border-2 border-indigo-400 border-t-white rounded-full animate-spin"></span>
+              <span>正在合成道地雙人語音音檔，請稍候...</span>
+            </div>
+
+            <div id="audio-player-box" class="hidden space-y-3">
+              <audio id="main-audio-el" class="hidden"></audio>
+
+              <div class="space-y-1">
+                <input id="audio-seek" type="range" min="0" max="100" value="0" class="w-full accent-indigo-400 cursor-pointer h-1.5 rounded-lg" />
+                <div class="flex justify-between text-[10px] text-indigo-200 font-mono">
+                  <span id="audio-current-time">00:00</span>
+                  <span id="audio-duration">00:00</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <button id="btn-play-pause" type="button" class="w-11 h-11 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-md hover:scale-105 transition shrink-0">
+                  <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                  </svg>
+                </button>
+
+                <button id="btn-toggle-loop" type="button" class="text-[11px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 transition">
+                  🔁 重複播放：開
+                </button>
+
+                <button id="btn-speed" type="button" class="text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-white/10 text-white hover:bg-white/20 transition">
+                  1x
+                </button>
+
+                <a id="btn-download-audio" href="#" download="EchoTalk.wav" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-full bg-white/10 text-indigo-200 hover:bg-white/20 transition">
+                  ⬇ 下載
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Save & Retry Action Buttons -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-save-record" type="button" class="py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5">
+              <span>💾</span>
+              <span id="save-record-label">儲存至我的紀錄</span>
+            </button>
+            <button id="btn-retry-ai" type="button" class="py-3 px-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <span>🔄</span>
+              <span>重新跟 AI 對話</span>
+            </button>
+          </div>
+
+          <!-- American Idiomatic Vocabulary Section -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-slate-900">🇺🇸 必學道地美式單字與片語</h3>
+              <span class="text-[11px] text-slate-400">點喇叭聽美式發音</span>
+            </div>
+            <div id="vocab-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Corrections List -->
+          <div class="space-y-2.5">
+            <h3 class="text-sm font-bold text-slate-900 px-1">✍️ 逐句修正與解析</h3>
+            <div id="corrections-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Polished Full Dialogue Script -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">📜 修正後完整對話稿</h3>
+            <div id="polished-script-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 3: SAVED LIBRARY (Records & Repeat Listening)        -->
+      <!-- ========================================================= -->
+      <section id="view-library" class="hidden p-4 space-y-4 pb-8">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">我的對話音檔紀錄</h2>
+            <p class="text-xs text-slate-500">每個主題最多可存 10 筆，隨時重複聽或挑戰</p>
+          </div>
+          <span id="library-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">0 筆</span>
+        </div>
+
+        <div class="flex items-center gap-2 bg-white p-2.5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <label for="library-topic-filter" class="text-xs font-semibold text-slate-500 shrink-0 pl-1">主題篩選</label>
+          <select id="library-topic-filter" class="flex-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">全部主題</option>
+          </select>
+        </div>
+
+        <div id="library-loop-banner" class="hidden bg-slate-900 text-white rounded-2xl p-3 flex items-center justify-between gap-2 shadow-md">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <div class="min-w-0">
+              <p class="text-[10px] text-emerald-300 font-semibold">🔁 正在重複播放修正後對話</p>
+              <p id="library-loop-title" class="text-xs font-bold truncate">對話標題</p>
+            </div>
+          </div>
+          <button id="btn-stop-library-loop" type="button" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold shrink-0 transition">
+            停止
+          </button>
+        </div>
+
+        <div id="library-list" class="space-y-3"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bg-white border-t border-slate-200 px-3 py-2 flex items-center justify-around gap-1.5 shrink-0 z-20">
+      <button type="button" data-tab="practice" onclick="switchTab('practice')" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-indigo-600 bg-indigo-50/80 transition">
+        <span class="text-lg leading-none">🎙️</span>
+        <span class="text-[11px] font-semibold">對話練習</span>
+      </button>
+      <button type="button" data-tab="review" onclick="switchTab('review')" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-slate-400 hover:text-slate-600 transition">
+        <span class="text-lg leading-none">✨</span>
+        <span class="text-[11px] font-semibold">修正與單字</span>
+      </button>
+      <button type="button" data-tab="library" onclick="switchTab('library')" class="nav-btn flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-2xl text-slate-400 hover:text-slate-600 transition">
+        <span class="text-lg leading-none">🎧</span>
+        <span class="text-[11px] font-semibold">我的紀錄</span>
+      </button>
+    </nav>
+
+    <!-- Student 3-Step Free Gemini Token Activation Modal -->
+    <div id="settings-modal" class="hidden fixed sm:absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-40 flex items-end sm:items-center justify-center p-3">
+      <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[88vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 mb-1">免綁信用卡・使用個人免費額度</span>
+            <h2 class="text-base font-bold text-slate-900">🎓 3 步驟啟用你的免費 Gemini 額度</h2>
+            <p class="text-[11px] text-slate-500">只要用自己的 Gmail 領取免費 Token，就能直接在網頁上練習</p>
+          </div>
+          <button id="btn-close-settings" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center font-bold shrink-0">✕</button>
+        </div>
+
+        <!-- 3-Step Student Guide -->
+        <div class="space-y-2.5">
+          <!-- Step 1 -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+            <div class="space-y-1.5 flex-1">
+              <p class="text-xs font-bold text-slate-800">用個人 Gmail 免費登入 Google AI Studio</p>
+              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-sm transition">
+                <span>前往領取免費 Gemini Token</span>
+                <span>↗</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+            <div class="space-y-0.5">
+              <p class="text-xs font-bold text-slate-800">建立並複製你的專屬 Token</p>
+              <p class="text-[11px] text-slate-600 leading-relaxed">點選頁面的藍色按鈕 <strong>「Create API key」</strong>（建立金鑰），完成後按下 <strong>Copy</strong> 複製那串 <code class="px-1 py-0.5 rounded bg-slate-200/70 text-slate-800">AIzaSy...</code> 開頭的文字。</p>
+            </div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 space-y-2.5">
+            <div class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+              <div class="flex-1 space-y-0.5">
+                <p class="text-xs font-bold text-slate-900">貼上 Token 並啟用（僅儲存在你的瀏覽器）</p>
+                <p class="text-[11px] text-slate-600">你的金鑰只會保存在本機瀏覽器中，不會外傳，下次打開網頁不用重填。</p>
+              </div>
+            </div>
+
+            <div class="relative">
+              <input id="input-api-key" type="password" autocomplete="off" placeholder="在此貼上你的 AIzaSy... Token" class="w-full text-xs bg-white border border-indigo-200 rounded-xl pl-3 pr-10 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button id="btn-toggle-key-visibility" type="button" title="顯示或隱藏 Token" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-semibold px-1">
+                👁️
+              </button>
+            </div>
+
+            <p id="api-key-feedback" class="hidden text-[11px] font-medium px-2.5 py-1.5 rounded-xl"></p>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btn-save-api-key" type="button" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 disabled:opacity-50">
+                <span>✨ 驗證並啟用</span>
+              </button>
+              <button id="btn-clear-api-key" type="button" class="py-2.5 px-2 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-200 text-xs font-semibold transition">
+                清除
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-xl opacity-0 transition-opacity duration-300 z-50 max-w-[90%] text-center">
+      通知訊息
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * EchoTalk 網頁版 — AI 對話修正與重複聽力練習
+     * 使用 Gemini API (gemini-3-flash-preview & gemini-2.5-flash-preview-tts)
+     * =========================================================================
+     */
+
+    const apiKey = ""; // 預覽環境自動注入；公開網頁由學生貼上自己的免費 Gemini Token
+    const API_KEY_STORAGE_KEY = "echotalk_gemini_api_key_v1";
+    const GUIDE_DISMISSED_KEY = "echotalk_guide_dismissed_v1";
+    const RECORDS_STORAGE_KEY = "echotalk_saved_records_v2";
+    const MAX_RECORDS_PER_TOPIC = 10;
+
+    function getApiKey() {
+      try {
+        const saved = localStorage.getItem(API_KEY_STORAGE_KEY);
+        if (saved && saved.trim()) return saved.trim();
+      } catch (e) {}
+      return apiKey;
+    }
+
+    // 判斷是否部署於公開網頁（如 GitHub Pages / Netlify / Vercel）
+    function isStandalonePublicHost() {
+      const host = (window.location.hostname || "").toLowerCase();
+      return /github\.io|netlify\.app|vercel\.app|pages\.dev|web\.app|firebaseapp\.com/.test(host) || window.location.protocol === "file:";
+    }
+
+    function initWebEnvironment() {
+      const ua = navigator.userAgent || "";
+      if (/Line|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua)) {
+        els.inappBrowserBanner.classList.remove("hidden");
+      }
+
+      updateApiKeyStatusUI();
+
+      // 公開網頁首次開啟且尚未填入個人額度 Token 時，顯示 3 步驟引導
+      const hasCustomKey = Boolean(localStorage.getItem(API_KEY_STORAGE_KEY));
+      const dismissed = Boolean(sessionStorage.getItem(GUIDE_DISMISSED_KEY));
+      if (!hasCustomKey && isStandalonePublicHost()) {
+        els.studentGuideBanner.classList.remove("hidden");
+        if (!dismissed) {
+          setTimeout(() => openSettingsModal(), 350);
+        }
+      }
+    }
+
+    function updateApiKeyStatusUI() {
+      const hasCustomKey = Boolean(localStorage.getItem(API_KEY_STORAGE_KEY));
+      if (hasCustomKey) {
+        els.apikeyStatusDot.classList.remove("hidden");
+        els.apikeyStatusIcon.textContent = "✅";
+        els.apikeyStatusText.textContent = "已啟用";
+        els.studentGuideBanner.classList.add("hidden");
+      } else {
+        els.apikeyStatusDot.classList.add("hidden");
+        els.apikeyStatusIcon.textContent = "🔑";
+        els.apikeyStatusText.textContent = "設定額度";
+      }
+    }
+
+    function setKeyFeedback(message, type = "info") {
+      if (!message) {
+        els.apiKeyFeedback.classList.add("hidden");
+        return;
+      }
+      els.apiKeyFeedback.textContent = message;
+      els.apiKeyFeedback.classList.remove("hidden");
+      if (type === "error") {
+        els.apiKeyFeedback.className = "text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200";
+      } else if (type === "success") {
+        els.apiKeyFeedback.className = "text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200";
+      } else {
+        els.apiKeyFeedback.className = "text-[11px] font-medium px-2.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200";
+      }
+    }
+
+    function openSettingsModal() {
+      els.inputApiKey.value = localStorage.getItem(API_KEY_STORAGE_KEY) || "";
+      els.inputApiKey.type = "password";
+      setKeyFeedback("");
+      els.settingsModal.classList.remove("hidden");
+    }
+
+    function closeSettingsModal() {
+      sessionStorage.setItem(GUIDE_DISMISSED_KEY, "1");
+      els.settingsModal.classList.add("hidden");
+    }
+
+    async function verifyAndSaveApiKey() {
+      const val = els.inputApiKey.value.trim();
+      if (!val) {
+        setKeyFeedback("請先貼上從 Google AI Studio 複製的 Token（AIzaSy... 開頭）", "error");
+        return;
+      }
+      if (!val.startsWith("AIza") || val.length < 25) {
+        setKeyFeedback("格式看起來不太對喔！正確的 Gemini Token 通常以 AIzaSy 開頭且長度約 39 碼。", "error");
+        return;
+      }
+
+      els.btnSaveApiKey.disabled = true;
+      els.btnSaveApiKey.innerHTML = `<span class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span><span>正在驗證 Token...</span>`;
+      setKeyFeedback("正在向 Google 免費驗證你的 Token，請稍候...", "info");
+
+      try {
+        const testRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(val)}`);
+        if (testRes.ok) {
+          localStorage.setItem(API_KEY_STORAGE_KEY, val);
+          updateApiKeyStatusUI();
+          setKeyFeedback("🎉 驗證成功！已啟用你的免費個人額度。", "success");
+          setTimeout(() => {
+            closeSettingsModal();
+            showToast("🎉 啟用成功！點擊「點擊開始說話」開始練習吧");
+          }, 700);
+        } else {
+          setKeyFeedback("❌ 這個 Token 無效或已停用，請回到 Google AI Studio 重新複製一次。", "error");
+        }
+      } catch (err) {
+        localStorage.setItem(API_KEY_STORAGE_KEY, val);
+        updateApiKeyStatusUI();
+        closeSettingsModal();
+        showToast("✅ Token 已儲存！現在可以開始對話練習");
+      } finally {
+        els.btnSaveApiKey.disabled = false;
+        els.btnSaveApiKey.innerHTML = `<span>✨ 驗證並啟用</span>`;
+      }
+    }
+
+    // 10 大生活化美式英文主題設定
+    const SCENARIOS = {
+      coffee_dining: {
+        name: "咖啡廳與餐廳美食",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hey! Welcome in! Feel free to order whatever you're craving, or we can just chat about your favorite coffee spots and food. What's on your mind today?",
+        systemPrompt: "You are a friendly American barista, server, or foodie conversation partner. Speak natural, idiomatic American English (e.g., 'for here or to go?', 'light ice', 'hit the spot'). Let the user freely steer the conversation to any food, cafe, or dining topic they want. Keep replies concise (1-3 sentences)."
+      },
+      bakery_shopping: {
+        name: "烘焙坊與日常購物",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hi there! Welcome in—our sourdough and pastries just came out of the oven, or if you're shopping for something else today, just let me know what you'd like to talk about!",
+        systemPrompt: "You are a warm, helpful American bakery clerk or retail store associate. Speak natural American English (e.g., 'fresh out of the oven', 'warm that up', 'true to size', 'return policy'). Flexibly adapt to whatever bakery or shopping topic the user brings up. Keep replies concise (1-3 sentences)."
+      },
+      travel_hotel: {
+        name: "旅遊、機場與飯店",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Welcome! Whether you're checking into a hotel, navigating an airport, or planning your dream trip, what travel scenario or story would you like to dive into today?",
+        systemPrompt: "You are a friendly American hotel concierge, travel agent, or fellow traveler. Speak natural, idiomatic American English. Let the user freely choose any travel, airport, hotel, or sightseeing direction. Keep replies concise (1-3 sentences)."
+      },
+      work_interview: {
+        name: "職場溝通與英文面試",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Great to meet you! We can practice a job interview, chat about your workday, or brainstorm a work project—what would you like to talk about first?",
+        systemPrompt: "You are a supportive, professional American hiring manager or coworker. Speak natural American workplace English (e.g., 'touch base', 'on the same page', 'walk me through'). Flexibly follow whatever career, interview, or office topic the user brings up. Keep replies concise (1-3 sentences)."
+      },
+      daily_friends: {
+        name: "日常生活與朋友聚會",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hey! Good to see you! How's your week been treating you? Anything fun going on, or anything you've been wanting to chat about?",
+        systemPrompt: "You are a warm, casual American friend catching up over a hangout. Speak natural, relaxed American English. Let the user freely talk about any daily life topic, weekend plans, hobbies, or stories. Keep replies concise (1-3 sentences)."
+      },
+      health_fitness: {
+        name: "健康、看診與運動健身",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hi there! Whether you want to practice visiting a doctor, picking up medicine, or chatting about workouts and healthy habits, what's on your mind today?",
+        systemPrompt: "You are a friendly American doctor, fitness coach, or wellness buddy depending on what the user brings up. Speak natural American English (e.g., 'under the weather', 'work up a sweat', 'stretch it out'). Adapt freely to the user's chosen health or fitness topic. Keep replies concise (1-3 sentences)."
+      },
+      tech_ai: {
+        name: "科技、AI 與數位生活",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hey! Tech and AI have been moving so fast lately. Are you into any cool new apps, gadgets, or AI tools right now, or is there a tech topic you want to discuss?",
+        systemPrompt: "You are an enthusiastic, approachable American tech enthusiast. Speak natural American English. Let the user freely discuss any technology, AI, smartphone, app, or digital lifestyle topic they choose. Keep replies concise (1-3 sentences)."
+      },
+      culture_entertainment: {
+        name: "電影、音樂與流行文化",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hey! Have you watched any good shows or movies lately, or been listening to any great music? Feel free to pick any entertainment or culture topic you're into!",
+        systemPrompt: "You are a fun, expressive American friend who loves movies, TV shows, music, and pop culture. Speak natural American English (e.g., 'binge-watch', 'catchy tune', 'plot twist'). Follow whatever entertainment or cultural topic the user wants to explore. Keep replies concise (1-3 sentences)."
+      },
+      housing_city: {
+        name: "租屋、居家與城市生活",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hi! Whether you're apartment hunting, dealing with a home fix, or just chatting about city life and neighborhoods, what would you like to talk about today?",
+        systemPrompt: "You are a helpful American leasing agent, neighbor, or city local. Speak natural American English (e.g., 'utilities included', 'walking distance', 'fix it up'). Flexibly follow any housing, home life, or city living topic the user brings up. Keep replies concise (1-3 sentences)."
+      },
+      dreams_growth: {
+        name: "人生目標與自我成長",
+        lang: "American English",
+        langCode: "en-US",
+        opening: "Hey! I love talking about big ideas and personal goals. What's something you're excited to learn, build, or achieve this year?",
+        systemPrompt: "You are an encouraging, thoughtful American mentor and friend. Speak natural American English. Let the user freely explore any topic about personal growth, learning, habits, dreams, or life goals. Keep replies concise (1-3 sentences)."
+      }
+    };
+
+    // 應用程式狀態
+    const state = {
+      currentTab: "practice",
+      scenarioKey: "coffee_dining",
+      customTopic: "",
+      libraryFilter: "all",
+      messages: [],
+      isSending: false,
+      autoSpeakAI: true,
+      inputMode: "voice",
+      isRecording: false,
+      playingMsgIndex: null,
+      loadingTtsMsgIndex: null,
+      activeChatAudio: null,
+      activeAudioSource: null,
+      timerSeconds: 180,
+      timerInterval: null,
+      timerStarted: false,
+      retryTips: "",
+      currentReview: null,
+      savedRecords: [],
+      audioBlobMap: {},
+      libraryLoopAudio: null,
+      libraryLoopRecordId: null,
+      libraryLoadingRecordId: null,
+      playbackRates: [0.75, 1.0, 1.25],
+      rateIndex: 1,
+      isLooping: true
+    };
+
+    // DOM 元素參考
+    const els = {
+      timerBadge: document.getElementById("timer-badge"),
+      timerDisplay: document.getElementById("timer-display"),
+      timerDot: document.getElementById("timer-dot"),
+      scenarioSelect: document.getElementById("scenario-select"),
+      customTopicInput: document.getElementById("custom-topic-input"),
+      btnApplyTopic: document.getElementById("btn-apply-topic"),
+      chatMessages: document.getElementById("chat-messages"),
+      voiceModeBar: document.getElementById("voice-mode-bar"),
+      voiceIdleRow: document.getElementById("voice-idle-row"),
+      voiceRecordingRow: document.getElementById("voice-recording-row"),
+      keyboardModeBar: document.getElementById("keyboard-mode-bar"),
+      btnSwitchKeyboard: document.getElementById("btn-switch-keyboard"),
+      btnSwitchVoice: document.getElementById("btn-switch-voice"),
+      btnStartRecord: document.getElementById("btn-start-record"),
+      btnCancelRecord: document.getElementById("btn-cancel-record"),
+      btnStopSendRecord: document.getElementById("btn-stop-send-record"),
+      recordTimer: document.getElementById("record-timer"),
+      liveVolumeBars: document.getElementById("live-volume-bars"),
+      chatInput: document.getElementById("chat-input"),
+      btnSend: document.getElementById("btn-send"),
+      btnLoadDemo: document.getElementById("btn-load-demo"),
+      btnToggleAutospeak: document.getElementById("btn-toggle-autospeak"),
+      btnQuickSave: document.getElementById("btn-quick-save"),
+      btnFinishCorrect: document.getElementById("btn-finish-correct"),
+      timeupBanner: document.getElementById("timeup-banner"),
+      btnTimeupCorrect: document.getElementById("btn-timeup-correct"),
+      btnTimeupSave: document.getElementById("btn-timeup-save"),
+      retryBanner: document.getElementById("retry-banner"),
+      btnCloseRetryBanner: document.getElementById("btn-close-retry-banner"),
+
+      reviewEmpty: document.getElementById("review-empty"),
+      reviewLoading: document.getElementById("review-loading"),
+      reviewContent: document.getElementById("review-content"),
+      reviewScenarioTag: document.getElementById("review-scenario-tag"),
+      reviewTitle: document.getElementById("review-title"),
+      reviewDate: document.getElementById("review-date"),
+      reviewSummary: document.getElementById("review-summary"),
+      vocabList: document.getElementById("vocab-list"),
+      correctionsList: document.getElementById("corrections-list"),
+      polishedScriptList: document.getElementById("polished-script-list"),
+
+      audioGenerateBox: document.getElementById("audio-generate-box"),
+      audioGeneratingBox: document.getElementById("audio-generating-box"),
+      audioPlayerBox: document.getElementById("audio-player-box"),
+      btnGenerateAudio: document.getElementById("btn-generate-audio"),
+      mainAudioEl: document.getElementById("main-audio-el"),
+      audioSeek: document.getElementById("audio-seek"),
+      audioCurrentTime: document.getElementById("audio-current-time"),
+      audioDuration: document.getElementById("audio-duration"),
+      btnPlayPause: document.getElementById("btn-play-pause"),
+      iconPlay: document.getElementById("icon-play"),
+      iconPause: document.getElementById("icon-pause"),
+      btnSpeed: document.getElementById("btn-speed"),
+      btnToggleLoop: document.getElementById("btn-toggle-loop"),
+      btnDownloadAudio: document.getElementById("btn-download-audio"),
+
+      btnSaveRecord: document.getElementById("btn-save-record"),
+      saveRecordLabel: document.getElementById("save-record-label"),
+      btnRetryAi: document.getElementById("btn-retry-ai"),
+
+      libraryCount: document.getElementById("library-count"),
+      libraryTopicFilter: document.getElementById("library-topic-filter"),
+      libraryList: document.getElementById("library-list"),
+      libraryLoopBanner: document.getElementById("library-loop-banner"),
+      libraryLoopTitle: document.getElementById("library-loop-title"),
+      btnStopLibraryLoop: document.getElementById("btn-stop-library-loop"),
+
+      btnOpenSettings: document.getElementById("btn-open-settings"),
+      apikeyStatusIcon: document.getElementById("apikey-status-icon"),
+      apikeyStatusText: document.getElementById("apikey-status-text"),
+      apikeyStatusDot: document.getElementById("apikey-status-dot"),
+      inappBrowserBanner: document.getElementById("inapp-browser-banner"),
+      btnCloseInappBanner: document.getElementById("btn-close-inapp-banner"),
+      studentGuideBanner: document.getElementById("student-guide-banner"),
+      btnOpenGuideBanner: document.getElementById("btn-open-guide-banner"),
+      btnDismissGuideBanner: document.getElementById("btn-dismiss-guide-banner"),
+      settingsModal: document.getElementById("settings-modal"),
+      btnCloseSettings: document.getElementById("btn-close-settings"),
+      inputApiKey: document.getElementById("input-api-key"),
+      btnToggleKeyVisibility: document.getElementById("btn-toggle-key-visibility"),
+      apiKeyFeedback: document.getElementById("api-key-feedback"),
+      btnSaveApiKey: document.getElementById("btn-save-api-key"),
+      btnClearApiKey: document.getElementById("btn-clear-api-key"),
+      toast: document.getElementById("toast")
+    };
+
+    // -------------------------------------------------------------------------
+    // 工具函式：Toast、指數退避 Fetch、時間與 HTML 轉義
+    // -------------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove("opacity-0");
+      els.toast.classList.add("opacity-100");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.remove("opacity-100");
+        els.toast.classList.add("opacity-0");
+      }, 2800);
+    }
+
+    async function fetchWithRetry(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) return await response.json();
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+          }
+          const errText = await response.text();
+          if ((response.status === 400 || response.status === 401 || response.status === 403) && !getApiKey()) {
+            showToast("🎓 請先依照 3 步驟填入個人免費 Gemini 額度");
+            openSettingsModal();
+          }
+          throw new Error(`API 錯誤 (${response.status}): ${errText}`);
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            throw err;
+          }
+        }
+      }
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "00:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binaryString = atob(base64);
+      const len = binaryString.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    // 將 16-bit PCM 轉成標準 WAV Blob（支援播放與下載）
+    function pcmToWav(pcm16, sampleRate = 24000, numChannels = 1) {
+      const byteRate = sampleRate * numChannels * 2;
+      const blockAlign = numChannels * 2;
+      const dataSize = pcm16.length * 2;
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      };
+
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeString(36, "data");
+      view.setUint32(40, dataSize, true);
+
+      let offset = 44;
+      for (let i = 0; i < pcm16.length; i++, offset += 2) {
+        view.setInt16(offset, pcm16[i], true);
+      }
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    // -------------------------------------------------------------------------
+    // 分頁切換
+    // -------------------------------------------------------------------------
+    window.switchTab = function(tabName) {
+      if (tabName !== "practice") {
+        stopChatAudio();
+        if (state.isRecording) cancelVoiceRecording();
+      }
+      if (tabName !== "library") {
+        stopLibraryLoopAudio();
+      }
+      state.currentTab = tabName;
+      ["practice", "review", "library"].forEach(name => {
+        const section = document.getElementById(`view-${name}`);
+        if (name === tabName) {
+          section.classList.remove("hidden");
+        } else {
+          section.classList.add("hidden");
+        }
+      });
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const isTarget = btn.dataset.tab === tabName;
+        if (isTarget) {
+          btn.classList.add("text-indigo-600", "bg-indigo-50/80");
+          btn.classList.remove("text-slate-400");
+        } else {
+          btn.classList.remove("text-indigo-600", "bg-indigo-50/80");
+          btn.classList.add("text-slate-400");
+        }
+      });
+
+      els.timerBadge.style.display = tabName === "practice" ? "flex" : "none";
+
+      if (tabName === "library") {
+        renderLibrary();
+      } else if (tabName === "review") {
+        renderReviewView();
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 3 分鐘倒數計時器
+    // -------------------------------------------------------------------------
+    function updateTimerUI() {
+      els.timerDisplay.textContent = formatTime(state.timerSeconds);
+      if (state.timerSeconds <= 30 && state.timerSeconds > 0) {
+        els.timerBadge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-rose-50 text-rose-700 text-xs font-semibold border border-rose-200";
+        els.timerDot.className = "w-2 h-2 rounded-full bg-rose-500 animate-pulse";
+      } else if (state.timerSeconds === 0) {
+        els.timerBadge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold border border-amber-200";
+        els.timerDot.className = "w-2 h-2 rounded-full bg-amber-500";
+      } else {
+        els.timerBadge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100";
+        els.timerDot.className = state.timerStarted ? "w-2 h-2 rounded-full bg-emerald-500 animate-pulse" : "w-2 h-2 rounded-full bg-indigo-500";
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+      state.timerSeconds = 180;
+      state.timerStarted = false;
+      els.timeupBanner.classList.add("hidden");
+      updateTimerUI();
+    }
+
+    function startTimerIfNeeded() {
+      if (state.timerStarted || state.timerSeconds <= 0) return;
+      state.timerStarted = true;
+      updateTimerUI();
+      state.timerInterval = setInterval(() => {
+        if (state.timerSeconds > 0) {
+          state.timerSeconds -= 1;
+          updateTimerUI();
+        }
+        if (state.timerSeconds <= 0) {
+          clearInterval(state.timerInterval);
+          state.timerInterval = null;
+          els.timeupBanner.classList.remove("hidden");
+          showToast("⏰ 3 分鐘練習時間到！請選擇「立即修正」或「直接儲存」");
+        }
+      }, 1000);
+    }
+
+    // -------------------------------------------------------------------------
+    // 對話初始化、氣泡渲染、範例對話與快速儲存
+    // -------------------------------------------------------------------------
+    function initConversation(scenarioKey, retryTips = "", autoPlayOpening = false, customTopic = "") {
+      stopChatAudio();
+      if (state.isRecording) cancelVoiceRecording();
+
+      state.scenarioKey = SCENARIOS[scenarioKey] ? scenarioKey : "coffee_dining";
+      els.scenarioSelect.value = state.scenarioKey;
+      state.customTopic = (customTopic || "").trim();
+      els.customTopicInput.value = state.customTopic;
+      state.retryTips = retryTips || "";
+      state.isSending = false;
+
+      if (state.retryTips) {
+        els.retryBanner.classList.remove("hidden");
+      } else {
+        els.retryBanner.classList.add("hidden");
+      }
+
+      resetTimer();
+      const scenario = SCENARIOS[state.scenarioKey];
+      const openingText = state.customTopic
+        ? `Sounds great! Let's talk about "${state.customTopic}" under ${scenario.name}. Go ahead—how would you like to start?`
+        : scenario.opening;
+
+      state.messages = [{ role: "ai", text: openingText }];
+      renderChatMessages();
+
+      if (autoPlayOpening && state.autoSpeakAI) {
+        speakAiMessage(0);
+      }
+    }
+
+    function renderChatMessages() {
+      els.chatMessages.innerHTML = "";
+
+      state.messages.forEach((msg, idx) => {
+        const isAI = msg.role === "ai";
+        const wrapper = document.createElement("div");
+        wrapper.className = `flex flex-col ${isAI ? "items-start" : "items-end"} gap-1`;
+
+        if (isAI) {
+          const isLoading = state.loadingTtsMsgIndex === idx;
+          const isPlaying = state.playingMsgIndex === idx;
+
+          const audioBtnHtml = `
+            <button type="button" onclick="speakAiMessage(${idx})" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold transition ${
+              isPlaying
+                ? "bg-indigo-600 text-white"
+                : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+            }">
+              ${
+                isLoading
+                  ? `<span class="w-3 h-3 border-2 border-indigo-400 border-t-indigo-700 rounded-full animate-spin"></span><span>語音載入中...</span>`
+                  : isPlaying
+                    ? `<span class="inline-flex items-end gap-0.5 h-3"><span class="w-0.5 h-full bg-white rounded-full wave-bar"></span><span class="w-0.5 h-full bg-white rounded-full wave-bar" style="animation-delay:0.2s"></span><span class="w-0.5 h-full bg-white rounded-full wave-bar" style="animation-delay:0.4s"></span></span><span>播放中（點此停止）</span>`
+                    : `<span>🔈 播放語音</span>`
+              }
+            </button>
+          `;
+
+          wrapper.innerHTML = `
+            <div class="max-w-[85%] bg-white border border-slate-200/80 rounded-2xl rounded-tl-md px-3.5 py-2.5 shadow-sm">
+              <p class="text-[13px] text-slate-800 leading-relaxed whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
+              ${audioBtnHtml}
+            </div>
+          `;
+        } else {
+          wrapper.innerHTML = `
+            <div class="max-w-[85%] bg-gradient-to-br from-indigo-600 to-violet-600 text-white rounded-2xl rounded-tr-md px-3.5 py-2.5 shadow-sm">
+              <p class="text-[13px] leading-relaxed whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
+            </div>
+          `;
+        }
+
+        els.chatMessages.appendChild(wrapper);
+      });
+
+      if (state.isSending) {
+        const loadingWrap = document.createElement("div");
+        loadingWrap.className = "flex items-start";
+        loadingWrap.innerHTML = `
+          <div class="bg-white border border-slate-200/80 rounded-2xl rounded-tl-md px-3.5 py-2.5 shadow-sm flex items-center gap-2 text-xs text-slate-500">
+            <span class="w-3.5 h-3.5 border-2 border-indigo-200 border-t-indigo-600 rounded-full animate-spin"></span>
+            <span>AI 正在傾聽與回覆...</span>
+          </div>
+        `;
+        els.chatMessages.appendChild(loadingWrap);
+      }
+
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+
+      const hasUserMsg = state.messages.some(m => m.role === "user");
+      els.btnQuickSave.disabled = !hasUserMsg || state.isSending;
+      els.btnFinishCorrect.disabled = !hasUserMsg || state.isSending;
+      els.btnSend.disabled = state.isSending;
+      els.btnStartRecord.disabled = state.isSending;
+    }
+
+    function loadDemoConversation() {
+      stopChatAudio();
+      const key = state.scenarioKey;
+      const demoMap = {
+        coffee_dining: [
+          { role: "ai", text: SCENARIOS.coffee_dining.opening },
+          { role: "user", text: "Hi, I want one iced latte with oat milk, and less ice please." },
+          { role: "ai", text: "You got it! One iced oat milk latte with light ice. Would you like that for here or to go?" },
+          { role: "user", text: "Take away please. Also I want buy a croissant, can you make it hot?" },
+          { role: "ai", text: "Sure thing! I'll warm that butter croissant up for you right now. Anything else I can get you?" }
+        ],
+        bakery_shopping: [
+          { role: "ai", text: SCENARIOS.bakery_shopping.opening },
+          { role: "user", text: "Hello, I want to buy one sourdough bread. Can you cut it for me?" },
+          { role: "ai", text: "Of course! I can slice that sourdough loaf for you. Would you like thick slices or regular?" },
+          { role: "user", text: "Regular is good. Also give me two chocolate cookies, I want eat it now." },
+          { role: "ai", text: "Awesome! I'll put the two chocolate chip cookies in a little bag so you can enjoy them right away." }
+        ],
+        travel_hotel: [
+          { role: "ai", text: SCENARIOS.travel_hotel.opening },
+          { role: "user", text: "Hi, I have a booking under Alex Chen. Can I check in early?" },
+          { role: "ai", text: "Welcome, Alex! Let me check—luckily your room is ready now. Would you like a high floor?" },
+          { role: "user", text: "Yes please, and what time is breakfast tomorrow morning?" }
+        ]
+      };
+
+      state.messages = demoMap[key] || [
+        { role: "ai", text: SCENARIOS[key].opening },
+        { role: "user", text: "Hi! I want to talk about my recent experience with this topic, it was really interesting." },
+        { role: "ai", text: "I'd love to hear all about it! What stood out the most to you?" },
+        { role: "user", text: "I am learn a lot of new things recently, and I want practice explaining my ideas more naturally." }
+      ];
+
+      renderChatMessages();
+      showToast("✨ 已載入範例對話！你可以繼續對話，或直接按「✨ 修正對話」");
+    }
+
+    function generateUniqueRecordId() {
+      return `rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function loadSavedRecords() {
+      try {
+        const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) state.savedRecords = parsed;
+        }
+      } catch (e) {
+        state.savedRecords = [];
+      }
+    }
+
+    function persistSavedRecords() {
+      try {
+        const toStore = state.savedRecords.map(r => ({ ...r, audioUrl: null }));
+        localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(toStore));
+      } catch (e) {
+        console.warn("儲存紀錄失敗:", e);
+      }
+    }
+
+    function upsertRecordWithTopicLimit(rec) {
+      const existingIdx = state.savedRecords.findIndex(r => r.id === rec.id);
+      if (existingIdx >= 0) {
+        state.savedRecords[existingIdx] = { ...rec };
+        persistSavedRecords();
+        const topicCount = state.savedRecords.filter(r => r.scenarioKey === rec.scenarioKey).length;
+        return { topicCount, trimmedOldest: false };
+      }
+
+      state.savedRecords.unshift({ ...rec });
+
+      let trimmedOldest = false;
+      const sameTopicIds = state.savedRecords
+        .filter(r => r.scenarioKey === rec.scenarioKey)
+        .map(r => r.id);
+
+      if (sameTopicIds.length > MAX_RECORDS_PER_TOPIC) {
+        const oldestIdToRemove = sameTopicIds[sameTopicIds.length - 1];
+        state.savedRecords = state.savedRecords.filter(r => r.id !== oldestIdToRemove);
+        delete state.audioBlobMap[oldestIdToRemove];
+        trimmedOldest = true;
+      }
+
+      persistSavedRecords();
+      const topicCount = state.savedRecords.filter(r => r.scenarioKey === rec.scenarioKey).length;
+      return { topicCount, trimmedOldest };
+    }
+
+    function quickSavePracticeConversation() {
+      const hasUserMsg = state.messages.some(m => m.role === "user");
+      if (!hasUserMsg) {
+        showToast("請先進行至少一輪對話再儲存喔！");
+        return;
+      }
+
+      const scenario = SCENARIOS[state.scenarioKey];
+      const nowStr = new Date().toLocaleString("zh-TW", {
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+
+      const titleSuffix = state.customTopic ? `：${state.customTopic}` : "（對話紀錄）";
+      const rec = {
+        id: generateUniqueRecordId(),
+        title: `${scenario.name}${titleSuffix}`,
+        scenarioKey: state.scenarioKey,
+        scenarioName: scenario.name,
+        customTopic: state.customTopic || "",
+        date: nowStr,
+        summary: "已直接儲存的原始對話紀錄，隨時可重聽或重新挑戰。",
+        vocabulary: [],
+        corrections: [],
+        polishedDialogue: state.messages.map(m => ({
+          speaker: m.role === "ai" ? "AI" : "User",
+          text: m.text,
+          translation: ""
+        })),
+        audioUrl: null,
+        saved: true
+      };
+
+      const { topicCount, trimmedOldest } = upsertRecordWithTopicLimit(rec);
+      showToast(
+        trimmedOldest
+          ? `💾 已儲存！（此主題已達 ${MAX_RECORDS_PER_TOPIC} 筆上限，已自動替換最舊一筆）`
+          : `💾 已儲存到「我的紀錄」！（此主題已存 ${topicCount}/${MAX_RECORDS_PER_TOPIC} 筆）`
+      );
+    }
+
+    async function sendUserMessage() {
+      const text = els.chatInput.value.trim();
+      if (!text || state.isSending) return;
+
+      unlockAudioEngine();
+      stopChatAudio();
+      startTimerIfNeeded();
+
+      state.messages.push({ role: "user", text });
+      els.chatInput.value = "";
+      state.isSending = true;
+      renderChatMessages();
+
+      try {
+        const scenario = SCENARIOS[state.scenarioKey];
+        const contents = state.messages.map(m => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.text }]
+        }));
+
+        const systemInstructionText = `${scenario.systemPrompt}
+${state.customTopic ? `The user specifically wants to discuss: "${state.customTopic}". Follow their lead naturally.` : ""}
+${state.retryTips ? `The user is retrying this scenario after previous corrections: ${state.retryTips}. Gently give them opportunities to practice these expressions.` : ""}`;
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${getApiKey()}`;
+        const payload = {
+          contents,
+          systemInstruction: { parts: [{ text: systemInstructionText }] }
+        };
+
+        const result = await fetchWithRetry(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const aiText = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (aiText) {
+          state.messages.push({ role: "ai", text: aiText });
+          state.isSending = false;
+          renderChatMessages();
+
+          if (state.autoSpeakAI) {
+            speakAiMessage(state.messages.length - 1);
+          }
+          return;
+        } else {
+          throw new Error("未收到 AI 回覆");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("連線暫時不穩定，請再試一次");
+      } finally {
+        state.isSending = false;
+        renderChatMessages();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // AI 即時語音播放引擎 (Web Audio API 解鎖 + Gemini TTS + 原生語音備援)
+    // -------------------------------------------------------------------------
+    let chatAudioCtx = null;
+    let activeSpeechToken = 0;
+
+    function unlockAudioEngine() {
+      try {
+        if (!chatAudioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) chatAudioCtx = new AudioCtx();
+        }
+        if (chatAudioCtx && chatAudioCtx.state === "suspended") {
+          chatAudioCtx.resume().catch(() => {});
+        }
+        if (chatAudioCtx && chatAudioCtx.state === "running") {
+          const silentBuf = chatAudioCtx.createBuffer(1, 1, 22050);
+          const src = chatAudioCtx.createBufferSource();
+          src.buffer = silentBuf;
+          src.connect(chatAudioCtx.destination);
+          src.start(0);
+        }
+      } catch (e) {}
+    }
+
+    function stopChatAudio() {
+      activeSpeechToken += 1;
+      if (state.activeAudioSource) {
+        try {
+          state.activeAudioSource.onended = null;
+          state.activeAudioSource.stop();
+        } catch (e) {}
+        state.activeAudioSource = null;
+      }
+      if (state.activeChatAudio) {
+        try {
+          state.activeChatAudio.pause();
+          state.activeChatAudio.currentTime = 0;
+        } catch (e) {}
+        state.activeChatAudio = null;
+      }
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      state.playingMsgIndex = null;
+      state.loadingTtsMsgIndex = null;
+      renderChatMessages();
+    }
+
+    function speakWithBrowserFallback(text, msgIndex, token) {
+      return new Promise((resolve) => {
+        if (!("speechSynthesis" in window)) {
+          resolve(false);
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const scenario = SCENARIOS[state.scenarioKey] || SCENARIOS.coffee_dining;
+          utter.lang = scenario.langCode || "en-US";
+          utter.rate = 0.96;
+
+          const voices = window.speechSynthesis.getVoices() || [];
+          const preferredVoice = voices.find(v => v.lang === utter.lang && /Google|Samantha|Alex|Natural|Jenny|Aria/i.test(v.name))
+            || voices.find(v => v.lang && v.lang.startsWith(utter.lang.split("-")[0]));
+          if (preferredVoice) utter.voice = preferredVoice;
+
+          utter.onstart = () => {
+            if (token !== activeSpeechToken) return;
+            state.loadingTtsMsgIndex = null;
+            state.playingMsgIndex = msgIndex;
+            renderChatMessages();
+          };
+          utter.onend = () => {
+            if (token === activeSpeechToken) {
+              state.playingMsgIndex = null;
+              state.loadingTtsMsgIndex = null;
+              renderChatMessages();
+            }
+            resolve(true);
+          };
+          utter.onerror = () => {
+            if (token === activeSpeechToken) {
+              state.playingMsgIndex = null;
+              state.loadingTtsMsgIndex = null;
+              renderChatMessages();
+            }
+            resolve(false);
+          };
+
+          state.loadingTtsMsgIndex = null;
+          state.playingMsgIndex = msgIndex;
+          renderChatMessages();
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          resolve(false);
+        }
+      });
+    }
+
+    async function playPcmWithAudioContext(pcm16, sampleRate, msgIndex, token) {
+      if (!chatAudioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) throw new Error("瀏覽器不支援 AudioContext");
+        chatAudioCtx = new AudioCtx();
+      }
+      if (chatAudioCtx.state === "suspended") {
+        await chatAudioCtx.resume();
+      }
+      if (token !== activeSpeechToken) return;
+
+      const audioBuffer = chatAudioCtx.createBuffer(1, pcm16.length, sampleRate);
+      const channelData = audioBuffer.getChannelData(0);
+      for (let i = 0; i < pcm16.length; i++) {
+        channelData[i] = pcm16[i] / 32768.0;
+      }
+
+      const source = chatAudioCtx.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(chatAudioCtx.destination);
+      state.activeAudioSource = source;
+
+      state.loadingTtsMsgIndex = null;
+      state.playingMsgIndex = msgIndex;
+      renderChatMessages();
+
+      return new Promise((resolve) => {
+        source.onended = () => {
+          if (state.activeAudioSource === source) {
+            state.activeAudioSource = null;
+            state.playingMsgIndex = null;
+            renderChatMessages();
+          }
+          resolve(true);
+        };
+        source.start(0);
+      });
+    }
+
+    window.speakAiMessage = async function(msgIndex) {
+      const msg = state.messages[msgIndex];
+      if (!msg || msg.role !== "ai") return;
+
+      if (state.playingMsgIndex === msgIndex) {
+        stopChatAudio();
+        return;
+      }
+
+      unlockAudioEngine();
+      stopChatAudio();
+      const myToken = activeSpeechToken;
+
+      try {
+        if (msg.pcm16 && msg.sampleRate) {
+          await playPcmWithAudioContext(msg.pcm16, msg.sampleRate, msgIndex, myToken);
+          return;
+        }
+
+        state.loadingTtsMsgIndex = msgIndex;
+        renderChatMessages();
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${getApiKey()}`;
+        const payload = {
+          contents: [{ parts: [{ text: `Speak naturally and warmly: ${msg.text}` }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: "Kore" }
+              }
+            }
+          },
+          model: "gemini-2.5-flash-preview-tts"
+        };
+
+        const result = await fetchWithRetry(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }, 2);
+
+        if (myToken !== activeSpeechToken) return;
+
+        const parts = result?.candidates?.[0]?.content?.parts || [];
+        const audioPart = parts.find(p => p?.inlineData?.data);
+        const audioData = audioPart?.inlineData?.data;
+        const mimeType = audioPart?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+        if (!audioData) throw new Error("未取得語音資料");
+
+        const rateMatch = mimeType.match(/rate=(\d+)/);
+        const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+        const pcmBuffer = base64ToArrayBuffer(audioData);
+        const pcm16 = new Int16Array(pcmBuffer);
+
+        msg.pcm16 = pcm16;
+        msg.sampleRate = sampleRate;
+
+        await playPcmWithAudioContext(pcm16, sampleRate, msgIndex, myToken);
+      } catch (err) {
+        console.warn("Gemini TTS 失敗，自動切換至原生語音備援：", err);
+        if (myToken !== activeSpeechToken) return;
+
+        const fallbackOk = await speakWithBrowserFallback(msg.text, msgIndex, myToken);
+        if (!fallbackOk && myToken === activeSpeechToken) {
+          state.loadingTtsMsgIndex = null;
+          state.playingMsgIndex = null;
+          renderChatMessages();
+          showToast("語音暫時無法播放，請點擊訊息旁的喇叭重試");
+        }
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // 流暢語音輸入 (MediaRecorder 錄音 + 即時聲波 + Gemini 原生語音理解)
+    // -------------------------------------------------------------------------
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let activeMicStream = null;
+    let recordTimerInterval = null;
+    let recordStartTime = 0;
+    let volumeAnimFrame = null;
+    let volumeAudioCtx = null;
+    let isRecordCancelled = false;
+
+    function setInputMode(mode) {
+      state.inputMode = mode;
+      if (mode === "voice") {
+        els.voiceModeBar.classList.remove("hidden");
+        els.keyboardModeBar.classList.add("hidden");
+      } else {
+        if (state.isRecording) cancelVoiceRecording();
+        els.voiceModeBar.classList.add("hidden");
+        els.keyboardModeBar.classList.remove("hidden");
+        els.chatInput.focus();
+      }
+    }
+
+    function cleanupRecordingResources() {
+      clearInterval(recordTimerInterval);
+      cancelAnimationFrame(volumeAnimFrame);
+      if (volumeAudioCtx) {
+        volumeAudioCtx.close().catch(() => {});
+        volumeAudioCtx = null;
+      }
+      if (activeMicStream) {
+        activeMicStream.getTracks().forEach(t => t.stop());
+        activeMicStream = null;
+      }
+      state.isRecording = false;
+      els.voiceRecordingRow.classList.add("hidden");
+      els.voiceIdleRow.classList.remove("hidden");
+    }
+
+    async function startVoiceRecording() {
+      if (state.isRecording || state.isSending) return;
+      unlockAudioEngine();
+      stopChatAudio();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("此裝置不支援麥克風錄音，已為你切換至鍵盤輸入");
+        setInputMode("keyboard");
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        activeMicStream = stream;
+        recordedChunks = [];
+        isRecordCancelled = false;
+
+        const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+        const supportedType = preferredTypes.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+        mediaRecorder = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = async () => {
+          const durationMs = Date.now() - recordStartTime;
+          const mimeType = mediaRecorder.mimeType || "audio/webm";
+          cleanupRecordingResources();
+
+          if (isRecordCancelled) return;
+          if (durationMs < 400 || recordedChunks.length === 0) {
+            showToast("錄音時間太短，請再說一次");
+            return;
+          }
+
+          const audioBlob = new Blob(recordedChunks, { type: mimeType });
+          await sendVoiceMessage(audioBlob);
+        };
+
+        mediaRecorder.start();
+        state.isRecording = true;
+        recordStartTime = Date.now();
+        els.recordTimer.textContent = "00:00";
+        els.voiceIdleRow.classList.add("hidden");
+        els.voiceRecordingRow.classList.remove("hidden");
+
+        recordTimerInterval = setInterval(() => {
+          const sec = Math.floor((Date.now() - recordStartTime) / 1000);
+          els.recordTimer.textContent = formatTime(sec);
+        }, 250);
+
+        try {
+          volumeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const source = volumeAudioCtx.createMediaStreamSource(stream);
+          const analyser = volumeAudioCtx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          const bars = els.liveVolumeBars.querySelectorAll("span");
+
+          const updateBars = () => {
+            if (!state.isRecording) return;
+            analyser.getByteFrequencyData(dataArray);
+            bars.forEach((bar, i) => {
+              const val = dataArray[i * 2 + 1] || 0;
+              const pct = Math.max(20, Math.min(100, Math.round((val / 255) * 100)));
+              bar.style.height = `${pct}%`;
+            });
+            volumeAnimFrame = requestAnimationFrame(updateBars);
+          };
+          updateBars();
+        } catch (e) {}
+      } catch (err) {
+        console.error(err);
+        cleanupRecordingResources();
+        showToast("無法開啟麥克風（請確認權限），已切換為鍵盤輸入");
+        setInputMode("keyboard");
+      }
+    }
+
+    function cancelVoiceRecording() {
+      isRecordCancelled = true;
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      } else {
+        cleanupRecordingResources();
+      }
+    }
+
+    function stopAndSendVoiceRecording() {
+      unlockAudioEngine();
+      isRecordCancelled = false;
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function sendVoiceMessage(audioBlob) {
+      startTimerIfNeeded();
+      state.isSending = true;
+      renderChatMessages();
+
+      try {
+        const base64Audio = await blobToBase64(audioBlob);
+        const cleanMimeType = (audioBlob.type || "audio/webm").split(";")[0];
+        const scenario = SCENARIOS[state.scenarioKey];
+
+        const historyContents = state.messages.map(m => ({
+          role: m.role === "user" ? "user" : "model",
+          parts: [{ text: m.text }]
+        }));
+
+        const systemInstructionText = `${scenario.systemPrompt}
+${state.customTopic ? `The user specifically wants to discuss: "${state.customTopic}". Follow their lead naturally.` : ""}
+${state.retryTips ? `The user is retrying this scenario after previous corrections: ${state.retryTips}. Gently give them opportunities to practice these expressions.` : ""}
+IMPORTANT: The user will speak via audio. Return a JSON object with:
+1. "userTranscript": exact verbatim transcription of what the user actually said in the audio (keep any grammar mistakes so they can be corrected later; if completely silent/unintelligible, return empty string "").
+2. "aiReply": your natural, friendly conversational response in ${scenario.lang} (1-3 concise sentences).`;
+
+        const contents = [
+          ...historyContents,
+          {
+            role: "user",
+            parts: [
+              { text: `Listen to my spoken response in ${scenario.lang}, transcribe it verbatim, and reply naturally in character.` },
+              { inlineData: { mimeType: cleanMimeType, data: base64Audio } }
+            ]
+          }
+        ];
+
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${getApiKey()}`;
+        const payload = {
+          contents,
+          systemInstruction: { parts: [{ text: systemInstructionText }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                userTranscript: { type: "STRING" },
+                aiReply: { type: "STRING" }
+              },
+              required: ["userTranscript", "aiReply"]
+            }
+          }
+        };
+
+        const result = await fetchWithRetry(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawJson);
+
+        if (!parsed.userTranscript || !parsed.userTranscript.trim()) {
+          showToast("沒有聽清楚你的聲音，請靠近麥克風再說一次");
+          return;
+        }
+
+        state.messages.push({ role: "user", text: parsed.userTranscript.trim() });
+        if (parsed.aiReply && parsed.aiReply.trim()) {
+          state.messages.push({ role: "ai", text: parsed.aiReply.trim() });
+        }
+
+        state.isSending = false;
+        renderChatMessages();
+
+        if (state.autoSpeakAI && state.messages[state.messages.length - 1]?.role === "ai") {
+          speakAiMessage(state.messages.length - 1);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("語音辨識暫時發生錯誤，請再試一次或切換鍵盤輸入");
+      } finally {
+        state.isSending = false;
+        renderChatMessages();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // AI 對話修正、道地美式單字與完整腳本生成 (Structured JSON)
+    // -------------------------------------------------------------------------
+    async function analyzeAndCorrectConversation() {
+      clearInterval(state.timerInterval);
+      switchTab("review");
+      els.reviewEmpty.classList.add("hidden");
+      els.reviewContent.classList.add("hidden");
+      els.reviewLoading.classList.remove("hidden");
+
+      const scenario = SCENARIOS[state.scenarioKey];
+      const transcriptText = state.messages
+        .map(m => `${m.role === "ai" ? "AI" : "User"}: ${m.text}`)
+        .join("\n");
+
+      const prompt = `
+你是一位母語為美式英文的專業語言教練。請檢視以下「${scenario.name} (${scenario.lang})」的練習對話。
+請完成以下四件事，並以嚴格的 JSON 格式回傳：
+1. 針對使用者的每一句發言，指出文法或用字不夠自然的地方，提供「最道地、自然的美國當地人說法 (corrected)」以及「簡短繁體中文解說 (explanation)」。
+2. 整理 4 到 6 個這個情境（例如點咖啡、買麵包烘焙、或當前主題）最實用、最道地的「美國日常英文單字或片語 (vocabulary)」，每個項目包含：
+   - word: 單字或片語
+   - phonetic: 美式音標或發音提示
+   - meaning: 繁體中文意思
+   - example: 一句超自然的美國人日常例句
+   - tip: 簡短道地用法小提醒（繁體中文）
+3. 產出一份完整的「修正後對話稿 (polishedDialogue)」，保留 AI 原本的台詞並將使用者的台詞替換為修正後的道地美式版本，每句都附上繁體中文翻譯，方便做成音檔重複收聽。
+4. 給這段對話取一個簡短的繁體中文標題與一句鼓勵評語。
+
+原始對話：
+${transcriptText}
+      `.trim();
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${getApiKey()}`;
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                summary: { type: "STRING" },
+                vocabulary: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      word: { type: "STRING" },
+                      phonetic: { type: "STRING" },
+                      meaning: { type: "STRING" },
+                      example: { type: "STRING" },
+                      tip: { type: "STRING" }
+                    },
+                    required: ["word", "phonetic", "meaning", "example", "tip"]
+                  }
+                },
+                corrections: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      original: { type: "STRING" },
+                      corrected: { type: "STRING" },
+                      explanation: { type: "STRING" }
+                    },
+                    required: ["original", "corrected", "explanation"]
+                  }
+                },
+                polishedDialogue: {
+                  type: "ARRAY",
+                  items: {
+                    type: "OBJECT",
+                    properties: {
+                      speaker: { type: "STRING", enum: ["AI", "User"] },
+                      text: { type: "STRING" },
+                      translation: { type: "STRING" }
+                    },
+                    required: ["speaker", "text", "translation"]
+                  }
+                }
+              },
+              required: ["title", "summary", "vocabulary", "corrections", "polishedDialogue"]
+            }
+          }
+        };
+
+        const result = await fetchWithRetry(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        const parsed = JSON.parse(rawJson);
+
+        const nowStr = new Date().toLocaleString("zh-TW", {
+          month: "numeric",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+
+        state.currentReview = {
+          id: generateUniqueRecordId(),
+          title: parsed.title || scenario.name,
+          scenarioKey: state.scenarioKey,
+          scenarioName: scenario.name,
+          customTopic: state.customTopic || "",
+          date: nowStr,
+          summary: parsed.summary,
+          vocabulary: parsed.vocabulary || [],
+          corrections: parsed.corrections || [],
+          polishedDialogue: parsed.polishedDialogue || [],
+          audioUrl: null,
+          saved: false
+        };
+
+        renderReviewView();
+        showToast("✨ 修正與道地美式單字整理完成！記得點「儲存」或生成重複播放音檔");
+      } catch (err) {
+        console.error(err);
+        els.reviewLoading.classList.add("hidden");
+        els.reviewEmpty.classList.remove("hidden");
+        showToast("修正對話時發生錯誤，請稍後再試");
+      }
+    }
+
+    window.speakVocabWord = function(text) {
+      if (!text) return;
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-US";
+        utter.rate = 0.92;
+        window.speechSynthesis.speak(utter);
+      } else {
+        showToast("此瀏覽器不支援即時單字發音");
+      }
+    };
+
+    function renderReviewView() {
+      const rec = state.currentReview;
+      if (!rec) {
+        els.reviewEmpty.classList.remove("hidden");
+        els.reviewContent.classList.add("hidden");
+        return;
+      }
+
+      els.reviewEmpty.classList.add("hidden");
+      els.reviewLoading.classList.add("hidden");
+      els.reviewContent.classList.remove("hidden");
+
+      els.reviewScenarioTag.textContent = rec.scenarioName;
+      els.reviewTitle.textContent = rec.title;
+      els.reviewDate.textContent = rec.date;
+      els.reviewSummary.textContent = rec.summary;
+      els.saveRecordLabel.textContent = rec.saved ? "已儲存至紀錄 ✓" : "儲存至我的紀錄";
+
+      // 道地美式單字與片語
+      els.vocabList.innerHTML = "";
+      if (rec.vocabulary && rec.vocabulary.length > 0) {
+        rec.vocabulary.forEach(v => {
+          const card = document.createElement("div");
+          card.className = "bg-white rounded-2xl p-3.5 border border-indigo-100 shadow-sm space-y-1.5";
+          const safeWordForJs = String(v.word || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-sm font-bold text-indigo-700">${escapeHtml(v.word)}</span>
+                <span class="text-[11px] text-slate-400 ml-1.5 font-mono">${escapeHtml(v.phonetic)}</span>
+              </div>
+              <button type="button" onclick="speakVocabWord('${safeWordForJs}')" class="px-2 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold shrink-0 transition">
+                🔊 發音
+              </button>
+            </div>
+            <p class="text-xs font-semibold text-slate-800">${escapeHtml(v.meaning)}</p>
+            <p class="text-xs text-slate-600 bg-slate-50 rounded-xl px-2.5 py-1.5 italic">"${escapeHtml(v.example)}"</p>
+            <p class="text-[11px] text-amber-700">💡 ${escapeHtml(v.tip)}</p>
+          `;
+          els.vocabList.appendChild(card);
+        });
+      } else {
+        els.vocabList.innerHTML = `<div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-400 text-center">此紀錄尚無單字整理</div>`;
+      }
+
+      // 逐句修正與解析
+      els.correctionsList.innerHTML = "";
+      if (rec.corrections && rec.corrections.length > 0) {
+        rec.corrections.forEach(c => {
+          const card = document.createElement("div");
+          card.className = "bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm space-y-2";
+          card.innerHTML = `
+            <div class="space-y-1">
+              <p class="text-[11px] font-semibold text-rose-500">原本說法</p>
+              <p class="text-xs text-slate-500 line-through">${escapeHtml(c.original)}</p>
+            </div>
+            <div class="space-y-1">
+              <p class="text-[11px] font-semibold text-emerald-600">道地美式說法</p>
+              <p class="text-xs font-semibold text-slate-900">${escapeHtml(c.corrected)}</p>
+            </div>
+            <p class="text-[11px] text-slate-600 bg-slate-50 rounded-xl p-2.5 leading-relaxed">💡 ${escapeHtml(c.explanation)}</p>
+          `;
+          els.correctionsList.appendChild(card);
+        });
+      } else {
+        els.correctionsList.innerHTML = `<div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-400 text-center">表現很棒，沒有需要大幅修正的句子！</div>`;
+      }
+
+      // 修正後完整對話稿
+      els.polishedScriptList.innerHTML = "";
+      (rec.polishedDialogue || []).forEach(line => {
+        const isAI = line.speaker === "AI";
+        const row = document.createElement("div");
+        row.className = "flex items-start gap-2.5";
+        row.innerHTML = `
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${isAI ? "bg-indigo-100 text-indigo-700" : "bg-emerald-100 text-emerald-700"}">
+            ${isAI ? "AI" : "You"}
+          </span>
+          <div class="space-y-0.5 flex-1">
+            <p class="text-xs font-medium text-slate-900 leading-relaxed">${escapeHtml(line.text)}</p>
+            ${line.translation ? `<p class="text-[11px] text-slate-500">${escapeHtml(line.translation)}</p>` : ""}
+          </div>
+        `;
+        els.polishedScriptList.appendChild(row);
+      });
+
+      // 音檔播放器狀態
+      const cachedUrl = state.audioBlobMap[rec.id] || rec.audioUrl;
+      if (cachedUrl) {
+        setupMainAudioPlayer(cachedUrl, rec.title);
+      } else {
+        els.audioGenerateBox.classList.remove("hidden");
+        els.audioGeneratingBox.classList.add("hidden");
+        els.audioPlayerBox.classList.add("hidden");
+        els.mainAudioEl.pause();
+        els.mainAudioEl.src = "";
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 雙人語音合成 (Multi-Speaker TTS) 與重複播放控制
+    // -------------------------------------------------------------------------
+    async function generateDialogueAudioUrl(rec) {
+      if (state.audioBlobMap[rec.id]) return state.audioBlobMap[rec.id];
+
+      const scriptLines = (rec.polishedDialogue || [])
+        .map(line => `${line.speaker === "AI" ? "Coach" : "Learner"}: ${line.text}`)
+        .join("\n");
+
+      const promptText = `TTS the following natural American English conversation between Coach and Learner:\n${scriptLines}`;
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${getApiKey()}`;
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            multiSpeakerVoiceConfig: {
+              speakerVoiceConfigs: [
+                { speaker: "Coach", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } },
+                { speaker: "Learner", voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } } }
+              ]
+            }
+          }
+        },
+        model: "gemini-2.5-flash-preview-tts"
+      };
+
+      const result = await fetchWithRetry(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      const parts = result?.candidates?.[0]?.content?.parts || [];
+      const audioPart = parts.find(p => p?.inlineData?.data);
+      const audioData = audioPart?.inlineData?.data;
+      const mimeType = audioPart?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+      if (!audioData) throw new Error("無法合成雙人語音音檔");
+
+      const rateMatch = mimeType.match(/rate=(\d+)/);
+      const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+      const pcmBuffer = base64ToArrayBuffer(audioData);
+      const pcm16 = new Int16Array(pcmBuffer);
+      const wavBlob = pcmToWav(pcm16, sampleRate);
+      const blobUrl = URL.createObjectURL(wavBlob);
+
+      state.audioBlobMap[rec.id] = blobUrl;
+      rec.audioUrl = blobUrl;
+      return blobUrl;
+    }
+
+    function setupMainAudioPlayer(blobUrl, title) {
+      els.audioGenerateBox.classList.add("hidden");
+      els.audioGeneratingBox.classList.add("hidden");
+      els.audioPlayerBox.classList.remove("hidden");
+
+      if (els.mainAudioEl.src !== blobUrl) {
+        els.mainAudioEl.src = blobUrl;
+      }
+      els.mainAudioEl.loop = state.isLooping;
+      els.mainAudioEl.playbackRate = state.playbackRates[state.rateIndex];
+      els.btnDownloadAudio.href = blobUrl;
+      els.btnDownloadAudio.download = `${(title || "EchoTalk").replace(/[^\w\u4e00-\u9fa5]+/g, "_")}.wav`;
+      updatePlayPauseIcon();
+      updateLoopButtonUI();
+    }
+
+    function updatePlayPauseIcon() {
+      const paused = els.mainAudioEl.paused;
+      if (paused) {
+        els.iconPlay.classList.remove("hidden");
+        els.iconPause.classList.add("hidden");
+      } else {
+        els.iconPlay.classList.add("hidden");
+        els.iconPause.classList.remove("hidden");
+      }
+    }
+
+    function updateLoopButtonUI() {
+      els.mainAudioEl.loop = state.isLooping;
+      if (state.isLooping) {
+        els.btnToggleLoop.textContent = "🔁 重複播放：開";
+        els.btnToggleLoop.className = "text-[11px] font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 transition";
+      } else {
+        els.btnToggleLoop.textContent = "🔁 重複播放：關";
+        els.btnToggleLoop.className = "text-[11px] font-semibold px-3 py-1.5 rounded-full bg-white/10 text-slate-300 border border-white/10 transition";
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 我的紀錄 (Library)：主題篩選、直接重複播放修正後對話、重新挑戰、刪除
+    // -------------------------------------------------------------------------
+    function stopLibraryLoopAudio() {
+      if (state.libraryLoopAudio) {
+        try {
+          state.libraryLoopAudio.pause();
+          state.libraryLoopAudio.currentTime = 0;
+        } catch (e) {}
+        state.libraryLoopAudio = null;
+      }
+      state.libraryLoopRecordId = null;
+      els.libraryLoopBanner.classList.add("hidden");
+      if (state.currentTab === "library") renderLibrary();
+    }
+
+    window.toggleLibraryLoopPlay = async function(recordId) {
+      const rec = state.savedRecords.find(r => r.id === recordId);
+      if (!rec) return;
+
+      if (state.libraryLoopRecordId === recordId) {
+        stopLibraryLoopAudio();
+        return;
+      }
+
+      stopLibraryLoopAudio();
+      state.libraryLoadingRecordId = recordId;
+      renderLibrary();
+
+      try {
+        const blobUrl = await generateDialogueAudioUrl(rec);
+        const audio = new Audio(blobUrl);
+        audio.loop = true;
+        audio.playbackRate = state.playbackRates[state.rateIndex];
+        await audio.play();
+
+        state.libraryLoopAudio = audio;
+        state.libraryLoopRecordId = recordId;
+        els.libraryLoopTitle.textContent = rec.title;
+        els.libraryLoopBanner.classList.remove("hidden");
+        showToast("🔁 開始重複播放修正後對話！");
+      } catch (err) {
+        console.error(err);
+        showToast("生成或播放音檔失敗，請稍後再試");
+      } finally {
+        state.libraryLoadingRecordId = null;
+        renderLibrary();
+      }
+    };
+
+    window.openSavedRecord = function(recordId) {
+      const rec = state.savedRecords.find(r => r.id === recordId);
+      if (!rec) return;
+      stopLibraryLoopAudio();
+      state.currentReview = { ...rec, saved: true };
+      switchTab("review");
+    };
+
+    window.retrySavedRecord = function(recordId) {
+      const rec = state.savedRecords.find(r => r.id === recordId);
+      if (!rec) return;
+      stopLibraryLoopAudio();
+      const tips = (rec.corrections || []).map(c => c.corrected).slice(0, 3).join("; ");
+      switchTab("practice");
+      initConversation(rec.scenarioKey, tips, true, rec.customTopic || "");
+      showToast("🔄 已開始新一輪對話，試著用上剛剛學到的道地說法！");
+    };
+
+    window.deleteSavedRecord = function(recordId) {
+      if (state.libraryLoopRecordId === recordId) stopLibraryLoopAudio();
+      state.savedRecords = state.savedRecords.filter(r => r.id !== recordId);
+      delete state.audioBlobMap[recordId];
+      persistSavedRecords();
+      renderLibrary();
+      showToast("🗑️ 已刪除該筆紀錄");
+    };
+
+    function populateLibraryFilterOptions() {
+      const currentVal = state.libraryFilter;
+      let html = `<option value="all">全部主題 (${state.savedRecords.length} 筆)</option>`;
+      Object.entries(SCENARIOS).forEach(([key, sc]) => {
+        const count = state.savedRecords.filter(r => r.scenarioKey === key).length;
+        html += `<option value="${key}">${escapeHtml(sc.name)} (${count}/${MAX_RECORDS_PER_TOPIC})</option>`;
+      });
+      els.libraryTopicFilter.innerHTML = html;
+      els.libraryTopicFilter.value = currentVal;
+    }
+
+    function renderLibrary() {
+      populateLibraryFilterOptions();
+      const filtered = state.libraryFilter === "all"
+        ? state.savedRecords
+        : state.savedRecords.filter(r => r.scenarioKey === state.libraryFilter);
+
+      els.libraryCount.textContent = `${filtered.length} 筆`;
+      els.libraryList.innerHTML = "";
+
+      if (filtered.length === 0) {
+        els.libraryList.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/80 space-y-2.5 mt-2">
+            <div class="text-4xl">🎧</div>
+            <h3 class="text-sm font-bold text-slate-900">目前還沒有儲存的對話紀錄</h3>
+            <p class="text-xs text-slate-500 leading-relaxed">完成 3 分鐘對話並按下「💾 儲存」或「✨ 修正對話」後儲存，就能在這裡隨時重複收聽！</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach(rec => {
+        const isPlaying = state.libraryLoopRecordId === rec.id;
+        const isLoading = state.libraryLoadingRecordId === rec.id;
+
+        const card = document.createElement("div");
+        card.className = "bg-white rounded-3xl p-4 border border-slate-200/80 shadow-sm space-y-3";
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHtml(rec.scenarioName)}</span>
+                <span class="text-[10px] text-slate-400">${escapeHtml(rec.date)}</span>
+              </div>
+              <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(rec.title)}</h3>
+              <p class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(rec.summary)}</p>
+            </div>
+            <button type="button" onclick="deleteSavedRecord('${rec.id}')" title="刪除紀錄" class="text-slate-300 hover:text-rose-500 text-xs font-bold px-1.5 py-1 transition shrink-0">✕</button>
+          </div>
+
+          <button type="button" onclick="toggleLibraryLoopPlay('${rec.id}')" class="w-full py-2.5 px-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+            isPlaying
+              ? "bg-emerald-600 text-white shadow-md shadow-emerald-200"
+              : "bg-slate-900 hover:bg-indigo-950 text-white"
+          }">
+            ${
+              isLoading
+                ? `<span class="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin"></span><span>正在合成修正後雙人語音...</span>`
+                : isPlaying
+                  ? `<span>⏹ 停止重複播放</span>`
+                  : `<span>🔁 重複播放修正後對話</span>`
+            }
+          </button>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="openSavedRecord('${rec.id}')" class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+              📖 查看單字與修正
+            </button>
+            <button type="button" onclick="retrySavedRecord('${rec.id}')" class="py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+              🔄 重新跟 AI 對話
+            </button>
+          </div>
+        `;
+        els.libraryList.appendChild(card);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 事件監聽綁定
+    // -------------------------------------------------------------------------
+    function bindEvents() {
+      // 首次互動解鎖瀏覽器音訊
+      ["pointerdown", "touchstart", "keydown"].forEach(evt => {
+        document.addEventListener(evt, () => unlockAudioEngine(), { once: true, passive: true });
+      });
+
+      // 主題切換與自訂話題
+      els.scenarioSelect.addEventListener("change", () => {
+        unlockAudioEngine();
+        initConversation(els.scenarioSelect.value, "", true, "");
+      });
+
+      els.btnApplyTopic.addEventListener("click", () => {
+        unlockAudioEngine();
+        const topic = els.customTopicInput.value.trim();
+        initConversation(els.scenarioSelect.value, "", true, topic);
+        showToast(topic ? `✨ 已開啟新話題：${topic}` : "✨ 已重新開始此主題對話");
+      });
+
+      els.customTopicInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          els.btnApplyTopic.click();
+        }
+      });
+
+      // 快速功能列
+      els.btnLoadDemo.addEventListener("click", loadDemoConversation);
+      els.btnToggleAutospeak.addEventListener("click", () => {
+        state.autoSpeakAI = !state.autoSpeakAI;
+        els.btnToggleAutospeak.textContent = state.autoSpeakAI ? "🔊 AI 發音：開" : "🔇 AI 發音：關";
+        if (!state.autoSpeakAI) stopChatAudio();
+      });
+      els.btnQuickSave.addEventListener("click", quickSavePracticeConversation);
+      els.btnFinishCorrect.addEventListener("click", analyzeAndCorrectConversation);
+      els.btnTimeupCorrect.addEventListener("click", analyzeAndCorrectConversation);
+      els.btnTimeupSave.addEventListener("click", quickSavePracticeConversation);
+      els.btnCloseRetryBanner.addEventListener("click", () => els.retryBanner.classList.add("hidden"));
+
+      // 語音 / 鍵盤輸入控制
+      els.btnSwitchKeyboard.addEventListener("click", () => setInputMode("keyboard"));
+      els.btnSwitchVoice.addEventListener("click", () => setInputMode("voice"));
+      els.btnStartRecord.addEventListener("click", startVoiceRecording);
+      els.btnCancelRecord.addEventListener("click", cancelVoiceRecording);
+      els.btnStopSendRecord.addEventListener("click", stopAndSendVoiceRecording);
+      els.btnSend.addEventListener("click", sendUserMessage);
+      els.chatInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendUserMessage();
+        }
+      });
+
+      // 修正頁：音檔生成與播放控制
+      els.btnGenerateAudio.addEventListener("click", async () => {
+        const rec = state.currentReview;
+        if (!rec) return;
+        els.audioGenerateBox.classList.add("hidden");
+        els.audioGeneratingBox.classList.remove("hidden");
+        try {
+          const blobUrl = await generateDialogueAudioUrl(rec);
+          setupMainAudioPlayer(blobUrl, rec.title);
+          els.mainAudioEl.play().catch(() => {});
+          showToast("🎧 雙人語音生成完成！已開啟重複播放");
+        } catch (err) {
+          console.error(err);
+          els.audioGeneratingBox.classList.add("hidden");
+          els.audioGenerateBox.classList.remove("hidden");
+          showToast("語音合成失敗，請稍後再試");
+        }
+      });
+
+      els.btnPlayPause.addEventListener("click", () => {
+        if (els.mainAudioEl.paused) {
+          els.mainAudioEl.play().catch(() => {});
+        } else {
+          els.mainAudioEl.pause();
+        }
+      });
+
+      els.mainAudioEl.addEventListener("play", updatePlayPauseIcon);
+      els.mainAudioEl.addEventListener("pause", updatePlayPauseIcon);
+      els.mainAudioEl.addEventListener("loadedmetadata", () => {
+        els.audioDuration.textContent = formatTime(els.mainAudioEl.duration);
+      });
+      els.mainAudioEl.addEventListener("timeupdate", () => {
+        const cur = els.mainAudioEl.currentTime || 0;
+        const dur = els.mainAudioEl.duration || 0;
+        els.audioCurrentTime.textContent = formatTime(cur);
+        if (dur > 0) els.audioSeek.value = Math.round((cur / dur) * 100);
+      });
+
+      els.audioSeek.addEventListener("input", () => {
+        const dur = els.mainAudioEl.duration || 0;
+        if (dur > 0) els.mainAudioEl.currentTime = (els.audioSeek.value / 100) * dur;
+      });
+
+      els.btnToggleLoop.addEventListener("click", () => {
+        state.isLooping = !state.isLooping;
+        updateLoopButtonUI();
+      });
+
+      els.btnSpeed.addEventListener("click", () => {
+        state.rateIndex = (state.rateIndex + 1) % state.playbackRates.length;
+        const rate = state.playbackRates[state.rateIndex];
+        els.mainAudioEl.playbackRate = rate;
+        if (state.libraryLoopAudio) state.libraryLoopAudio.playbackRate = rate;
+        els.btnSpeed.textContent = `${rate}x`;
+      });
+
+      // 修正頁：儲存紀錄 & 重新跟 AI 對話
+      els.btnSaveRecord.addEventListener("click", () => {
+        const rec = state.currentReview;
+        if (!rec) return;
+        rec.saved = true;
+        const { topicCount, trimmedOldest } = upsertRecordWithTopicLimit(rec);
+        els.saveRecordLabel.textContent = "已儲存至紀錄 ✓";
+        showToast(
+          trimmedOldest
+            ? `💾 已儲存！（此主題已達 ${MAX_RECORDS_PER_TOPIC} 筆上限，已自動替換最舊一筆）`
+            : `💾 已儲存到「我的紀錄」！（此主題已存 ${topicCount}/${MAX_RECORDS_PER_TOPIC} 筆）`
+        );
+      });
+
+      els.btnRetryAi.addEventListener("click", () => {
+        const rec = state.currentReview;
+        if (!rec) return;
+        const tips = (rec.corrections || []).map(c => c.corrected).slice(0, 3).join("; ");
+        switchTab("practice");
+        initConversation(rec.scenarioKey, tips, true, rec.customTopic || "");
+        showToast("🔄 重新挑戰開始！試著把剛剛修正過的句子說出來");
+      });
+
+      // 我的紀錄頁控制
+      els.libraryTopicFilter.addEventListener("change", () => {
+        state.libraryFilter = els.libraryTopicFilter.value;
+        renderLibrary();
+      });
+      els.btnStopLibraryLoop.addEventListener("click", stopLibraryLoopAudio);
+
+      // 學生免費額度設定視窗
+      els.btnOpenSettings.addEventListener("click", openSettingsModal);
+      els.btnOpenGuideBanner.addEventListener("click", openSettingsModal);
+      els.btnCloseSettings.addEventListener("click", closeSettingsModal);
+      els.btnDismissGuideBanner.addEventListener("click", () => {
+        sessionStorage.setItem(GUIDE_DISMISSED_KEY, "1");
+        els.studentGuideBanner.classList.add("hidden");
+      });
+      els.btnCloseInappBanner.addEventListener("click", () => {
+        els.inappBrowserBanner.classList.add("hidden");
+      });
+      els.settingsModal.addEventListener("click", (e) => {
+        if (e.target === els.settingsModal) closeSettingsModal();
+      });
+      els.btnToggleKeyVisibility.addEventListener("click", () => {
+        els.inputApiKey.type = els.inputApiKey.type === "password" ? "text" : "password";
+      });
+      els.btnSaveApiKey.addEventListener("click", verifyAndSaveApiKey);
+      els.btnClearApiKey.addEventListener("click", () => {
+        localStorage.removeItem(API_KEY_STORAGE_KEY);
+        els.inputApiKey.value = "";
+        updateApiKeyStatusUI();
+        setKeyFeedback("已清除儲存的 Token。", "info");
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 啟動初始化
+    // -------------------------------------------------------------------------
+    window.onload = function() {
+      loadSavedRecords();
+      bindEvents();
+      initWebEnvironment();
+      initConversation("coffee_dining", "", false, "");
+    };
+  </script>
+</body>
+</html>
